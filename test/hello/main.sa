@@ -1,0 +1,9 @@
+import module
+
+# In case running from root
+module.path.append("./dist/")
+# In case running from script path
+module.path.append("../../dist/")
+
+import hello
+hello.greet(input("Enter your name: "))
