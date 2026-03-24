@@ -26,6 +26,7 @@
 
 typedef struct VM VM;
 typedef struct Handle Handle;
+typedef struct SaynaaBytecode SaynaaBytecode;
 typedef struct Class Class;
 typedef struct Configuration Configuration;
 
@@ -133,7 +134,12 @@ typedef Class* (*NewNativeClass_t)(VM*, const char*, NewInstanceFn, DeleteInstan
 typedef void (*NativeClassAddMethod_t)(VM*, Class*, const char*, nativeFn, int, const char*);
 typedef void (*ModuleAddSource_t)(VM*, Handle*, const char*);
 typedef Result (*RunString_t)(VM*, const char*);
+typedef Result (*RunStringPcall_t)(VM*, const char*);
 typedef Result (*RunFile_t)(VM*, const char*);
+typedef Result (*RunFileAutoDetect_t)(VM*, const char*, bool*);
+typedef char* (*LoadScriptAutoDetect_t)(VM*, const char*, bool*);
+typedef Result (*CompileStringToBytecode_t)(VM*, const char*, SaynaaBytecode*);
+typedef Result (*CompileFileToBytecode_t)(VM*, const char*, SaynaaBytecode*);
 typedef double (*vm_time_t)(VM*);
 typedef Result (*RunREPL_t)(VM*);
 typedef void (*SetRuntimeError_t)(VM*, const char*);
@@ -202,7 +208,12 @@ typedef struct {
   NativeClassAddMethod_t NativeClassAddMethod_ptr;
   ModuleAddSource_t ModuleAddSource_ptr;
   RunString_t RunString_ptr;
+  RunStringPcall_t RunStringPcall_ptr;
   RunFile_t RunFile_ptr;
+  RunFileAutoDetect_t RunFileAutoDetect_ptr;
+  LoadScriptAutoDetect_t LoadScriptAutoDetect_ptr;
+  CompileStringToBytecode_t CompileStringToBytecode_ptr;
+  CompileFileToBytecode_t CompileFileToBytecode_ptr;
   vm_time_t vm_time_ptr;
   RunREPL_t RunREPL_ptr;
   SetRuntimeError_t SetRuntimeError_ptr;
@@ -271,7 +282,12 @@ Class* NewNativeClass(VM* vm, const char* name, NewInstanceFn new_fn, DeleteInst
 void NativeClassAddMethod(VM* vm, Class* cls, const char* name, nativeFn fptr, int arity, const char* docstring);
 void ModuleAddSource(VM* vm, Handle* module, const char* source);
 Result RunString(VM* vm, const char* source);
+Result RunStringPcall(VM* vm, const char* source);
 Result RunFile(VM* vm, const char* path);
+Result RunFileAutoDetect(VM* vm, const char* path, bool* is_bytecode);
+char* LoadScriptAutoDetect(VM* vm, const char* path, bool* is_bytecode);
+Result CompileStringToBytecode(VM* vm, const char* source, SaynaaBytecode* out);
+Result CompileFileToBytecode(VM* vm, const char* path, SaynaaBytecode* out);
 double vm_time(VM* vm);
 Result RunREPL(VM* vm);
 void SetRuntimeError(VM* vm, const char* message);
