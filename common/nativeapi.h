@@ -25,17 +25,19 @@
 #endif
 
 typedef struct VM VM;
+typedef struct Object Object;
+typedef struct Module Module;
 typedef struct Handle Handle;
 typedef struct SaynaaBytecode SaynaaBytecode;
 typedef struct Class Class;
 typedef struct Configuration Configuration;
+typedef struct LoadScriptResult LoadScriptResult;
 
 typedef void (*nativeFn)(VM* vm);
 typedef void* (*ReallocFn)(void* memory, size_t new_size, void* user_data);
 typedef void (*WriteFn)(VM* vm, const char* text);
 typedef char* (*ReadFn)(VM* vm);
 typedef void (*SignalFn)(void*);
-typedef char* (*LoadScriptFn)(VM* vm, const char* path);
 typedef void* (*LoadDL)(VM* vm, const char* path);
 typedef Handle* (*ImportDL)(VM* vm, void* handle);
 typedef void (*UnloadDL)(VM* vm, void* handle);
@@ -43,6 +45,7 @@ typedef char* (*ResolvePathFn)(VM* vm, const char* from, const char* path);
 typedef void* (*NewInstanceFn)(VM* vm);
 typedef void (*DeleteInstanceFn)(VM* vm, void*);
 typedef void (*Destructor)(void*);
+typedef LoadScriptResult (*LoadScriptFn)(VM* vm, const char* path);
 
 typedef enum VarType {
   vOBJECT = 0,
@@ -60,8 +63,26 @@ typedef enum VarType {
   vFIBER,
   vCLASS,
   vPOINTER,
+  vCONTEXT,
   vINSTANCE,
 } VarType;
+
+typedef enum ObjectType {
+  OBJ_STRING = 0,
+  OBJ_LIST,
+  OBJ_MAP,
+  OBJ_RANGE,
+  OBJ_MODULE,
+  OBJ_FUNC,
+  OBJ_CLOSURE,
+  OBJ_METHOD_BIND,
+  OBJ_UPVALUE,
+  OBJ_FIBER,
+  OBJ_CLASS,
+  OBJ_POINTER,
+  OBJ_CONTEXT,
+  OBJ_INST, // OBJ_INST should be the last element of this enums (don't move).
+} ObjectType;
 
 typedef enum Result {
   RESULT_SUCCESS = 0, // Successfully finished the execution.
@@ -77,7 +98,25 @@ typedef enum Result {
 
   RESULT_COMPILE_ERROR, // Compilation failed.
   RESULT_RUNTIME_ERROR, // An error occurred at runtime.
+
+  // Bytecode errors.
+  RESULT_BYTECODE_INVALID_ARGUMENT,
+  RESULT_BYTECODE_INCOMPLETE_HEADER,
+  RESULT_BYTECODE_INVALID_MAGIC,
+  RESULT_BYTECODE_VERSION_MISMATCH,
+  RESULT_BYTECODE_SIZE_MISMATCH,
+  RESULT_BYTECODE_CHECKSUM_MISMATCH,
+  RESULT_BYTECODE_INVALID_FORMAT,
+  RESULT_BYTECODE_UNSUPPORTED_CONST,
+  RESULT_BYTECODE_TRUNCATED,
+  RESULT_BYTECODE_IO_ERROR,
 } Result;
+
+typedef struct LoadScriptResult {
+  char* content;    // script source or bytecode buffer
+  bool is_bytecode; // 1 = bytecode, 0 = source
+  Result status;    // execution / load status
+} LoadScriptResult;
 
 typedef struct Argument {
   // argument count: is number of value inside argv
@@ -123,6 +162,7 @@ typedef void (*SetUserData_t)(VM*, void*);
 typedef void* (*GetUserData_t)(const VM*);
 typedef void (*RegisterBuiltinFn_t)(VM*, const char*, nativeFn, int, const char*);
 typedef void (*AddSearchPath_t)(VM*, const char*);
+typedef void (*ClearImportResolveCache_t)(VM*);
 typedef void* (*Realloc_t)(VM*, void*, size_t);
 typedef void (*releaseHandle_t)(VM*, Handle*);
 typedef Handle* (*NewModule_t)(VM*, const char*);
@@ -136,8 +176,8 @@ typedef void (*ModuleAddSource_t)(VM*, Handle*, const char*);
 typedef Result (*RunString_t)(VM*, const char*);
 typedef Result (*RunStringPcall_t)(VM*, const char*);
 typedef Result (*RunFile_t)(VM*, const char*);
-typedef Result (*RunFileAutoDetect_t)(VM*, const char*, bool*);
-typedef char* (*LoadScriptAutoDetect_t)(VM*, const char*, bool*);
+typedef Result (*RunFileWithModule_t)(VM*, Module*, const char*);
+typedef LoadScriptResult (*LoadScript_t)(VM*, const char*);
 typedef Result (*CompileStringToBytecode_t)(VM*, const char*, SaynaaBytecode*);
 typedef Result (*CompileFileToBytecode_t)(VM*, const char*, SaynaaBytecode*);
 typedef double (*vm_time_t)(VM*);
@@ -153,6 +193,9 @@ typedef bool (*ValidateSlotString_t)(VM*, int, const char**, uint32_t*);
 typedef bool (*ValidateSlotType_t)(VM*, int, VarType);
 typedef bool (*ValidateSlotInstanceOf_t)(VM*, int, int);
 typedef bool (*IsSlotInstanceOf_t)(VM*, int, int, bool*);
+typedef int (*nextSlot_t)(VM*, bool);
+typedef int (*allocSlot_t)(VM*, uint32_t);
+typedef void (*freeSlot_t)(VM*, uint32_t, uint32_t);
 typedef void (*reserveSlots_t)(VM*, int);
 typedef int (*GetSlotsCount_t)(VM*);
 typedef VarType (*GetSlotType_t)(VM*, int);
@@ -181,6 +224,7 @@ typedef void (*NewString_t)(VM*, int);
 typedef void (*NewPointer_t)(VM*, int, void*, Destructor);
 typedef void (*NewClosure_t)(VM*, int, const char*, nativeFn, int, const char*);
 typedef bool (*ListInsert_t)(VM*, int, int32_t, int);
+typedef bool (*MapSet_t)(VM*, int, int, int);
 typedef bool (*ListPop_t)(VM*, int, int32_t, int);
 typedef uint32_t (*ListLength_t)(VM*, int);
 typedef bool (*CallFunction_t)(VM*, int, int, int, int);
@@ -197,6 +241,7 @@ typedef struct {
   GetUserData_t GetUserData_ptr;
   RegisterBuiltinFn_t RegisterBuiltinFn_ptr;
   AddSearchPath_t AddSearchPath_ptr;
+  ClearImportResolveCache_t ClearImportResolveCache_ptr;
   Realloc_t Realloc_ptr;
   releaseHandle_t releaseHandle_ptr;
   NewModule_t NewModule_ptr;
@@ -210,8 +255,8 @@ typedef struct {
   RunString_t RunString_ptr;
   RunStringPcall_t RunStringPcall_ptr;
   RunFile_t RunFile_ptr;
-  RunFileAutoDetect_t RunFileAutoDetect_ptr;
-  LoadScriptAutoDetect_t LoadScriptAutoDetect_ptr;
+  RunFileWithModule_t RunFileWithModule_ptr;
+  LoadScript_t LoadScript_ptr;
   CompileStringToBytecode_t CompileStringToBytecode_ptr;
   CompileFileToBytecode_t CompileFileToBytecode_ptr;
   vm_time_t vm_time_ptr;
@@ -227,6 +272,9 @@ typedef struct {
   ValidateSlotType_t ValidateSlotType_ptr;
   ValidateSlotInstanceOf_t ValidateSlotInstanceOf_ptr;
   IsSlotInstanceOf_t IsSlotInstanceOf_ptr;
+  nextSlot_t nextSlot_ptr;
+  allocSlot_t allocSlot_ptr;
+  freeSlot_t freeSlot_ptr;
   reserveSlots_t reserveSlots_ptr;
   GetSlotsCount_t GetSlotsCount_ptr;
   GetSlotType_t GetSlotType_ptr;
@@ -255,6 +303,7 @@ typedef struct {
   NewPointer_t NewPointer_ptr;
   NewClosure_t NewClosure_ptr;
   ListInsert_t ListInsert_ptr;
+  MapSet_t MapSet_ptr;
   ListPop_t ListPop_ptr;
   ListLength_t ListLength_ptr;
   CallFunction_t CallFunction_ptr;
@@ -271,6 +320,7 @@ void SetUserData(VM* vm, void* user_data);
 void* GetUserData(const VM* vm);
 void RegisterBuiltinFn(VM* vm, const char* name, nativeFn fn, int arity, const char* docstring);
 void AddSearchPath(VM* vm, const char* path);
+void ClearImportResolveCache(VM* vm);
 void* Realloc(VM* vm, void* ptr, size_t size);
 void releaseHandle(VM* vm, Handle* handle);
 Handle* NewModule(VM* vm, const char* name);
@@ -284,8 +334,8 @@ void ModuleAddSource(VM* vm, Handle* module, const char* source);
 Result RunString(VM* vm, const char* source);
 Result RunStringPcall(VM* vm, const char* source);
 Result RunFile(VM* vm, const char* path);
-Result RunFileAutoDetect(VM* vm, const char* path, bool* is_bytecode);
-char* LoadScriptAutoDetect(VM* vm, const char* path, bool* is_bytecode);
+Result RunFileWithModule(VM* vm, Module* module, const char* path);
+LoadScriptResult LoadScript(VM* vm, const char* path);
 Result CompileStringToBytecode(VM* vm, const char* source, SaynaaBytecode* out);
 Result CompileFileToBytecode(VM* vm, const char* path, SaynaaBytecode* out);
 double vm_time(VM* vm);
@@ -301,6 +351,9 @@ bool ValidateSlotString(VM* vm, int slot, const char** value, uint32_t* length);
 bool ValidateSlotType(VM* vm, int slot, VarType type);
 bool ValidateSlotInstanceOf(VM* vm, int slot, int cls);
 bool IsSlotInstanceOf(VM* vm, int inst, int cls, bool* val);
+int nextSlot(VM* vm, bool use_temporary);
+int allocSlot(VM* vm, uint32_t count);
+void freeSlot(VM* vm, uint32_t index, uint32_t count);
 void reserveSlots(VM* vm, int count);
 int GetSlotsCount(VM* vm);
 VarType GetSlotType(VM* vm, int index);
@@ -329,6 +382,7 @@ void NewString(VM* vm, int index);
 void NewPointer(VM* vm, int index, void* native_ptr, Destructor destructor);
 void NewClosure(VM* vm, int index, const char* name, nativeFn fptr, int arity, const char* docstring);
 bool ListInsert(VM* vm, int list, int32_t index, int value);
+bool MapSet(VM* vm, int map, int key, int value);
 bool ListPop(VM* vm, int list, int32_t index, int popped);
 uint32_t ListLength(VM* vm, int list);
 bool CallFunction(VM* vm, int fn, int argc, int argv, int ret);

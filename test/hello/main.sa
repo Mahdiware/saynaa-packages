@@ -6,4 +6,5 @@ package.path.append("./dist/")
 package.path.append("../../dist/")
 
 import hello
-hello.greet(input("Enter your name: "))
+data = hello.greet()
+print(data)

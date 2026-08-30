@@ -17,6 +17,7 @@ EXPORT void InitApi(NativeApi* api) {
   native_api.GetUserData_ptr = api->GetUserData_ptr;
   native_api.RegisterBuiltinFn_ptr = api->RegisterBuiltinFn_ptr;
   native_api.AddSearchPath_ptr = api->AddSearchPath_ptr;
+  native_api.ClearImportResolveCache_ptr = api->ClearImportResolveCache_ptr;
   native_api.Realloc_ptr = api->Realloc_ptr;
   native_api.releaseHandle_ptr = api->releaseHandle_ptr;
   native_api.NewModule_ptr = api->NewModule_ptr;
@@ -30,8 +31,8 @@ EXPORT void InitApi(NativeApi* api) {
   native_api.RunString_ptr = api->RunString_ptr;
   native_api.RunStringPcall_ptr = api->RunStringPcall_ptr;
   native_api.RunFile_ptr = api->RunFile_ptr;
-  native_api.RunFileAutoDetect_ptr = api->RunFileAutoDetect_ptr;
-  native_api.LoadScriptAutoDetect_ptr = api->LoadScriptAutoDetect_ptr;
+  native_api.RunFileWithModule_ptr = api->RunFileWithModule_ptr;
+  native_api.LoadScript_ptr = api->LoadScript_ptr;
   native_api.CompileStringToBytecode_ptr = api->CompileStringToBytecode_ptr;
   native_api.CompileFileToBytecode_ptr = api->CompileFileToBytecode_ptr;
   native_api.vm_time_ptr = api->vm_time_ptr;
@@ -47,6 +48,9 @@ EXPORT void InitApi(NativeApi* api) {
   native_api.ValidateSlotType_ptr = api->ValidateSlotType_ptr;
   native_api.ValidateSlotInstanceOf_ptr = api->ValidateSlotInstanceOf_ptr;
   native_api.IsSlotInstanceOf_ptr = api->IsSlotInstanceOf_ptr;
+  native_api.nextSlot_ptr = api->nextSlot_ptr;
+  native_api.allocSlot_ptr = api->allocSlot_ptr;
+  native_api.freeSlot_ptr = api->freeSlot_ptr;
   native_api.reserveSlots_ptr = api->reserveSlots_ptr;
   native_api.GetSlotsCount_ptr = api->GetSlotsCount_ptr;
   native_api.GetSlotType_ptr = api->GetSlotType_ptr;
@@ -75,6 +79,7 @@ EXPORT void InitApi(NativeApi* api) {
   native_api.NewPointer_ptr = api->NewPointer_ptr;
   native_api.NewClosure_ptr = api->NewClosure_ptr;
   native_api.ListInsert_ptr = api->ListInsert_ptr;
+  native_api.MapSet_ptr = api->MapSet_ptr;
   native_api.ListPop_ptr = api->ListPop_ptr;
   native_api.ListLength_ptr = api->ListLength_ptr;
   native_api.CallFunction_ptr = api->CallFunction_ptr;
@@ -109,6 +114,10 @@ void RegisterBuiltinFn(VM* vm, const char* name, nativeFn fn, int arity, const c
 
 void AddSearchPath(VM* vm, const char* path) {
   native_api.AddSearchPath_ptr(vm, path);
+}
+
+void ClearImportResolveCache(VM* vm) {
+  native_api.ClearImportResolveCache_ptr(vm);
 }
 
 void* Realloc(VM* vm, void* ptr, size_t size) {
@@ -163,12 +172,12 @@ Result RunFile(VM* vm, const char* path) {
   return native_api.RunFile_ptr(vm, path);
 }
 
-Result RunFileAutoDetect(VM* vm, const char* path, bool* is_bytecode) {
-  return native_api.RunFileAutoDetect_ptr(vm, path, is_bytecode);
+Result RunFileWithModule(VM* vm, Module* module, const char* path) {
+  return native_api.RunFileWithModule_ptr(vm, module, path);
 }
 
-char* LoadScriptAutoDetect(VM* vm, const char* path, bool* is_bytecode) {
-  return native_api.LoadScriptAutoDetect_ptr(vm, path, is_bytecode);
+LoadScriptResult LoadScript(VM* vm, const char* path) {
+  return native_api.LoadScript_ptr(vm, path);
 }
 
 Result CompileStringToBytecode(VM* vm, const char* source, SaynaaBytecode* out) {
@@ -229,6 +238,18 @@ bool ValidateSlotInstanceOf(VM* vm, int slot, int cls) {
 
 bool IsSlotInstanceOf(VM* vm, int inst, int cls, bool* val) {
   return native_api.IsSlotInstanceOf_ptr(vm, inst, cls, val);
+}
+
+int nextSlot(VM* vm, bool use_temporary) {
+  return native_api.nextSlot_ptr(vm, use_temporary);
+}
+
+int allocSlot(VM* vm, uint32_t count) {
+  return native_api.allocSlot_ptr(vm, count);
+}
+
+void freeSlot(VM* vm, uint32_t index, uint32_t count) {
+  native_api.freeSlot_ptr(vm, index, count);
 }
 
 void reserveSlots(VM* vm, int count) {
@@ -341,6 +362,10 @@ void NewClosure(VM* vm, int index, const char* name, nativeFn fptr, int arity, c
 
 bool ListInsert(VM* vm, int list, int32_t index, int value) {
   return native_api.ListInsert_ptr(vm, list, index, value);
+}
+
+bool MapSet(VM* vm, int map, int key, int value) {
+  return native_api.MapSet_ptr(vm, map, key, value);
 }
 
 bool ListPop(VM* vm, int list, int32_t index, int popped) {

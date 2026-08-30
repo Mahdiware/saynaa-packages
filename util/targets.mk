@@ -3,7 +3,7 @@
 .PHONY: build clean
 
 # Main target for the package
-build: $(DIST_DIR)/$(PACKAGE_NAME).so
+build: $(DIST_DIR)/lib$(PACKAGE_NAME).so
 
 # Link shared object
 $(DIST_DIR)/$(PACKAGE_NAME).so: $(OBJS) $(COMMON_OBJ)
