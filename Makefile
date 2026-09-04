@@ -1,15 +1,22 @@
-MAKE       := $(MAKE) -s
-PROJECTS   := hello
-CLEAN      := $(PROJECTS:=.clean)
+MAKE := $(MAKE) -s
 
-.PHONY: all build clean
+PROJECTS_DIR := projects
+PROJECTS := $(patsubst $(PROJECTS_DIR)/%,%,$(wildcard $(PROJECTS_DIR)/*/))
 
-all: $(PROJECTS)
+.PHONY: all build clean $(PROJECTS)
+
+all: build
+
+build: $(PROJECTS)
 
 $(PROJECTS):
-	@$(MAKE) -C packages/$@ build
+	@echo "==> Building project: $@"
+	@$(MAKE) -C $(PROJECTS_DIR)/$@ build
 
-clean: $(CLEAN)
-
-%.clean:
-	@$(MAKE) -C packages/$* clean
+clean:
+	@for project in $(PROJECTS); do \
+		echo "==> Cleaning project: $$project"; \
+		$(MAKE) -C $(PROJECTS_DIR)/$$project clean; \
+	done
+	@rm -rf dist
+	@echo "Cleaned all projects"

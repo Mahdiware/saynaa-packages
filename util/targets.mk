@@ -1,30 +1,50 @@
 # Common Build Rules
-
 .PHONY: build clean
 
-# Main target for the package
+
+# Main target
 build: $(DIST_DIR)/lib$(PACKAGE_NAME).so
 
-# Link shared object
-$(DIST_DIR)/$(PACKAGE_NAME).so: $(OBJS) $(COMMON_OBJ)
+
+# Link shared library
+$(DIST_DIR)/lib$(PACKAGE_NAME).so: $(OBJS) $(COMMON_OBJ)
 	@mkdir -p $(dir $@)
 	@echo "Linking $@"
-	@$(CC) $(LDFLAGS) -o $@ $^
 
-# Compile package sources
-$(PACKAGE_OBJ_DIR)/%.o: %.c
+	@if [ -n "$(CPP_OBJS)" ]; then \
+		$(CXX) $(LDFLAGS) -o $@ $^ $(LDLIBS); \
+	else \
+		$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS); \
+	fi
+
+
+# Compile C sources
+$(PACKAGE_OBJ_DIR)/%.o: src/%.c
 	@mkdir -p $(dir $@)
-	@echo "Compiling $<"
+	@echo "Compiling C $<"
 	@$(CC) $(CFLAGS) -c $< -o $@
 
-$(ROOT_DIR)/obj/common/%.o: $(ROOT_DIR)/common/%.c
+
+# Compile C++ sources
+$(PACKAGE_OBJ_DIR)/%.o: src/%.cpp
 	@mkdir -p $(dir $@)
-	@echo "Compiling common $<..."
+	@echo "Compiling C++ $<"
+	@$(CXX) $(CXXFLAGS) -c $< -o $@
+
+
+# Compile common C sources
+$(ROOT_DIR)/common/obj/%.o: $(ROOT_DIR)/common/%.c
+	@mkdir -p $(dir $@)
+	@echo "Compiling common $<"
 	@$(CC) $(CFLAGS) -c $< -o $@
 
+-include $(DEPS)
+-include $(COMMON_DEPS)
+
+# Clean
 clean:
-	rm -rf $(PACKAGE_OBJ_DIR)
-	rm -rf $(COMMON_OBJ)
-	rm -rf $(DIST_DIR)
-	rm -rf $(BUILD)
-	@echo "Cleaned all build artifacts"
+	@echo "Cleaning $(PACKAGE_NAME)..."
+	@rm -rf $(PACKAGE_OBJ_DIR)
+	@rm -f $(COMMON_OBJ)
+	@rm -f $(DIST_DIR)/lib$(PACKAGE_NAME).so
+	@echo "Cleaned $(PACKAGE_NAME)"

@@ -13,6 +13,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #ifdef _MSC_VER
 #define EXPORT __declspec(dllexport)
 #define IMPORT __declspec(dllimport)
@@ -22,6 +26,12 @@
 #else
 #define EXPORT
 #define IMPORT
+#endif
+
+#ifdef __cplusplus
+#define EXTERN_C extern "C"
+#else
+#define EXTERN_C
 #endif
 
 typedef struct VM VM;
@@ -63,7 +73,6 @@ typedef enum VarType {
   vFIBER,
   vCLASS,
   vPOINTER,
-  vCONTEXT,
   vINSTANCE,
 } VarType;
 
@@ -390,3 +399,8 @@ bool CallMethod(VM* vm, int instance, const char* method, int argc, int argv, in
 bool GetAttribute(VM* vm, int instance, const char* name, int index);
 bool setAttribute(VM* vm, int instance, const char* name, int value);
 bool ImportModule(VM* vm, const char* path, int index);
+
+#ifdef __cplusplus
+}
+#endif
+

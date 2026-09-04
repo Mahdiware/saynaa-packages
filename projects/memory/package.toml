@@ -1,0 +1,4 @@
+[package]
+name = "memory"
+version = "0.0.1"
+description = "Native memory and runtime manipulation library for Saynaa"

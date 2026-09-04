@@ -5,6 +5,11 @@ package.path.append("./dist/")
 # In case running from script path
 package.path.append("../../dist/")
 
-import hello
+import hello, memory
 data = hello.greet()
+print(data)
+
+featureMod = memory.Patch("libmemory.so", 0x120)
+featureMod.setBytes("0E 00 A0 E3 1E FF 2F E1")
+data = featureMod.modify()
 print(data)
